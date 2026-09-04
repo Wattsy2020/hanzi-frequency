@@ -2,8 +2,12 @@
 
 `hanzi-frequency` calculates Chinese-character frequencies from an official Chinese Wikipedia (`zhwiki`) dump.
 It downloads the latest completed main-article snapshot, streams it through mainland simplified-Chinese normalization
-and wikitext prose extraction, then writes a TSV with the frequencies to `data/hanzi-frequency.tsv`.
-You are free to use that tsv file for your own projects
+and wikitext prose extraction, then writes a TSV with the frequencies to .
+
+You are free to use `data/hanzi-frequency.tsv` file for your own projects. 
+Note that the corpus is very formal in nature.
+Wikipedia articles are objective descriptions of things, thus many conversationally common characters like 我 are ranked lowly (its the 483rd most common)
+while 年, 月, and 日 are in the top 10 to describe dates
 
 ## Quick start
 

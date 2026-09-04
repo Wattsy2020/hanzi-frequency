@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-09-04T14:17:16.597155Z",
+  "tool": {
+    "name": "hanzi-frequency",
+    "version": "0.1.0"
+  },
+  "unicode_version": "17.0.0",
+  "source": {
+    "dump_url": "https://dumps.wikimedia.org/zhwiki/20260901/zhwiki-20260901-pages-articles.xml.bz2",
+    "dump_date": "20260901",
+    "size_bytes": 3400882048,
+    "sha1": "0daba849dd035633005acb7b98ddcf8d2ca3bd15"
+  },
+  "corpus": {
+    "project": "Chinese Wikipedia (zhwiki)",
+    "namespace": 0,
+    "revisions": "current revision only",
+    "redirects": "excluded",
+    "text_model": "clean prose; templates, references, and source markup are not counted"
+  },
+  "normalization": {
+    "target": "zh-CN (mainland simplified Chinese)",
+    "conversion_tables": "OpenCC-derived Apache-2.0 tables plus page-local MediaWiki conversion rules",
+    "source_sentence_filtering": false
+  },
+  "counting": {
+    "character_definition": "Unicode Script=Han, excluding iteration marks as independent rows",
+    "denominator": "all emitted Han occurrences after iteration-mark expansion",
+    "iteration_marks": [
+      "U+3005",
+      "U+303B",
+      "U+16FE3"
+    ]
+  },
+  "statistics": {
+    "pages_seen": 4954112,
+    "article_pages_processed": 1553051,
+    "redirects_skipped": 1454270,
+    "non_main_namespace_pages_skipped": 1946791,
+    "diagnostic_events": 10094757,
+    "pages_with_warnings": 1521170,
+    "pages_with_unsupported_markup": 590436,
+    "pages_with_parser_errors": 0,
+    "total_han_characters": 838651570
+  },
+  "output": {
+    "path": "data/hanzi-frequency.tsv",
+    "rows": 36257,
+    "sha1": "0dd730262e4bfaa431d35e01a474601fd2a6483e",
+    "columns": [
+      "character",
+      "raw_count",
+      "count_per_million"
+    ],
+    "sort": "raw_count descending, then Unicode scalar value ascending"
+  },
+  "licensing": {
+    "dataset": "CC0-1.0, to the extent rights are held by the dataset producer",
+    "source_text": "Wikimedia text is generally CC BY-SA 4.0 and GFDL; exceptions may apply",
+    "notice": "Computed factual statistics only; Wikimedia prose is neither redistributed nor relicensed"
+  }
+}
