@@ -250,10 +250,10 @@ fn define_metadata(
             path: request.output.display().to_string(),
             rows: nrows as u64,
             sha1: output_sha1,
-            columns: ["codepoint", "raw_count", "count_per_million"]
+            columns: ["character", "raw_count", "count_per_million"]
                 .map(str::to_owned)
                 .to_vec(),
-            sort: "raw_count descending, then codepoint ascending".to_owned(),
+            sort: "raw_count descending, then Unicode scalar value ascending".to_owned(),
         },
         licensing: LicensingMetadata {
             dataset: "CC0-1.0, to the extent rights are held by the dataset producer".to_owned(),
@@ -326,13 +326,13 @@ fn write_tsv(path: &Path, rows: &[crate::count::FrequencyRow]) -> Result<(), Pro
     let temporary = temporary_path(path);
     let file = File::create(&temporary).map_err(|source| io_error(&temporary, source))?;
     let mut writer = BufWriter::new(file);
-    writeln!(writer, "codepoint\traw_count\tcount_per_million")
+    writeln!(writer, "character\traw_count\tcount_per_million")
         .map_err(|source| io_error(&temporary, source))?;
     for row in rows {
         writeln!(
             writer,
-            "U+{:04X}\t{}\t{:.6}",
-            row.character as u32, row.raw_count, row.count_per_million
+            "{}\t{}\t{:.6}",
+            row.character, row.raw_count, row.count_per_million
         )
         .map_err(|source| io_error(&temporary, source))?;
     }

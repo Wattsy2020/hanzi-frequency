@@ -68,11 +68,11 @@ and Unicode's [Script property data][unicode-scripts].
 The TSV has exactly these columns:
 
 ```text
-codepoint	raw_count	count_per_million
+character	raw_count	count_per_million
 ```
 
-Codepoints use uppercase `U+XXXX` notation, per-million values have six decimal
-places, and rows sort by descending raw count then ascending codepoint.
+Characters are written directly as UTF-8, per-million values have six decimal
+places, and rows sort by descending raw count then ascending by character.
 
 ## Licensing and provenance
 

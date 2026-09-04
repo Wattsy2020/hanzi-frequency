@@ -71,17 +71,17 @@ fn end_to_end_fixture_normalizes_extracts_counts_and_snapshots_outputs() {
     assert_eq!(
         tsv,
         concat!(
-            "codepoint\traw_count\tcount_per_million\n",
-            "U+4EBA\t3\t428571.428571\n",
-            "U+5B57\t1\t142857.142857\n",
-            "U+6807\t1\t142857.142857\n",
-            "U+6C49\t1\t142857.142857\n",
-            "U+9F20\t1\t142857.142857\n",
+            "character\traw_count\tcount_per_million\n",
+            "人\t3\t428571.428571\n",
+            "字\t1\t142857.142857\n",
+            "标\t1\t142857.142857\n",
+            "汉\t1\t142857.142857\n",
+            "鼠\t1\t142857.142857\n",
         )
     );
-    assert!(!tsv.contains("U+6F22")); // traditional 漢
-    assert!(!tsv.contains("U+50B3")); // template-only 傳
-    assert!(!tsv.contains("U+53C3")); // reference-only 參
+    assert!(!tsv.contains('漢')); // traditional form normalized to 汉
+    assert!(!tsv.contains('傳')); // template-only character
+    assert!(!tsv.contains('參')); // reference-only character
 
     assert_eq!(metadata.generated_at, "2026-09-04T01:02:03Z");
     assert_eq!(metadata.source.dump_date.as_deref(), Some("20260901"));
@@ -97,7 +97,7 @@ fn end_to_end_fixture_normalizes_extracts_counts_and_snapshots_outputs() {
         serde_json::from_slice(&std::fs::read(&request.metadata).unwrap()).unwrap();
     assert_eq!(
         json["output"]["columns"],
-        serde_json::json!(["codepoint", "raw_count", "count_per_million"])
+        serde_json::json!(["character", "raw_count", "count_per_million"])
     );
     assert_eq!(
         json["normalization"]["target"],
@@ -119,8 +119,26 @@ fn xml_entities_are_decoded_and_non_han_characters_reset_iteration() {
     let metadata = process_dump(&request).unwrap();
     let tsv = std::fs::read_to_string(&request.output).unwrap();
     assert_eq!(metadata.statistics.total_han_characters, 2);
-    assert!(tsv.contains("U+4EBA\t1\t500000.000000"));
-    assert!(tsv.contains("U+53E3\t1\t500000.000000"));
+    assert!(tsv.contains("人\t1\t500000.000000"));
+    assert!(tsv.contains("口\t1\t500000.000000"));
+}
+
+#[test]
+fn writes_bmp_and_supplementary_han_as_literal_utf8_characters() {
+    let directory = TempDir::new().unwrap();
+    let xml = r#"<mediawiki><page><title>X</title><ns>0</ns><revision><text>𠀀⼀</text></revision></page></mediawiki>"#;
+    let input = write_bz2(&directory, "fixture.xml.bz2", xml);
+    let request = request(&directory, input);
+
+    process_dump(&request).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&request.output).unwrap(),
+        concat!(
+            "character\traw_count\tcount_per_million\n",
+            "⼀\t1\t500000.000000\n",
+            "𠀀\t1\t500000.000000\n",
+        )
+    );
 }
 
 #[test]

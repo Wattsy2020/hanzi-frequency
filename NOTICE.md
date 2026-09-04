@@ -15,10 +15,10 @@ for particular contributions and embedded material. Consult:
 - <https://creativecommons.org/licenses/by-sa/4.0/>
 - <https://www.gnu.org/licenses/fdl-1.3.html>
 
-The TSV reports only Unicode codepoints and computed frequency statistics. It
-does not contain or redistribute Wikipedia article prose. The dataset
-producer's CC0 dedication in `DATA_LICENSE.md` applies only to rights held by
-that producer and does not relicense Wikimedia content.
+The TSV reports only individual Unicode Han characters and computed frequency
+statistics. It does not contain or redistribute Wikipedia article prose. The
+dataset producer's CC0 dedication in `DATA_LICENSE.md` applies only to rights
+held by that producer and does not relicense Wikimedia content.
 
 Mainland conversion uses OpenCC-derived dictionaries distributed under
 Apache-2.0 through `zhconv`. This build disables `zhconv`'s GPL-licensed
