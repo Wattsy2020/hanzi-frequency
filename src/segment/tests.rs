@@ -156,7 +156,7 @@ fn skip_navigation_and_table_records_but_keep_prose_and_ordinary_fragments() {
 }
 
 #[test]
-fn merge_only_listed_spellings_before_omitting_singletons() {
+fn merge_whole_word_spellings_before_omitting_singletons() {
     let dir = tempdir().unwrap();
     let input = corpus(
         dir.path(),
@@ -174,6 +174,28 @@ fn merge_only_listed_spellings_before_omitting_singletons() {
             "位于\t2\t222222.222222\n",
             "於陵\t2\t222222.222222\n",
             "著作\t2\t222222.222222\n"
+        )
+    );
+}
+
+#[test]
+fn opencc_phrases_mixed_spellings_and_exceptions_share_canonical_rows() {
+    let dir = tempdir().unwrap();
+    let input = corpus(
+        dir.path(),
+        r#"[["特徵","属於","屬於","随著"],["特征","属于","随着","北京"]]"#,
+    );
+    let output = dir.path().join("words.tsv");
+    let metadata = count_words(&input, &output, &dir.path().join("words.json")).unwrap();
+    assert_eq!(metadata.eligible_tokens, 8);
+    assert_eq!(metadata.omitted_singletons, 1);
+    assert_eq!(
+        fs::read_to_string(output).unwrap(),
+        concat!(
+            "word\traw_count\tcount_per_million\n",
+            "属于\t3\t375000.000000\n",
+            "特征\t2\t250000.000000\n",
+            "随着\t2\t250000.000000\n"
         )
     );
 }
@@ -253,6 +275,7 @@ fn a_valid_cache_runs_both_counts_without_starting_java() {
     let words = count_words(&corpus, &cache.join("words.tsv"), &cache.join("words.json")).unwrap();
     assert_eq!(characters.source, source);
     assert_eq!(characters.source, words.corpus.source);
+    assert_eq!(characters.licensing, words.licensing);
     assert_eq!(characters.statistics.total_han_characters, 4);
     assert_eq!(words.eligible_tokens, 2);
     assert!(!cache.join("corenlp").exists());

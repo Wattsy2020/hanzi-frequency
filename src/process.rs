@@ -101,6 +101,18 @@ pub struct LicensingMetadata {
     pub notice: String,
 }
 
+impl LicensingMetadata {
+    pub(crate) fn aggregate_counts() -> Self {
+        Self {
+            dataset: "CC0-1.0, to the extent rights are held by the dataset producer".to_owned(),
+            source_text: "Wikimedia text is generally CC BY-SA 4.0 and GFDL; exceptions may apply"
+                .to_owned(),
+            notice: "Computed factual statistics only; Wikimedia prose is neither redistributed nor relicensed"
+                .to_owned(),
+        }
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum ProcessError {
     #[error("failed to open Wikimedia dump {path}: {source}")]
@@ -257,17 +269,16 @@ fn define_metadata(
         },
         normalization: NormalizationMetadata {
             target: "zh-CN (mainland simplified Chinese)".to_owned(),
-            conversion_tables: "OpenCC-derived Apache-2.0 tables plus page-local MediaWiki conversion rules"
-                .to_owned(),
+            conversion_tables:
+                "OpenCC-derived Apache-2.0 tables plus page-local MediaWiki conversion rules"
+                    .to_owned(),
             source_sentence_filtering: false,
         },
         counting: CountingMetadata {
-            character_definition: "Unicode Script=Han, excluding iteration marks as independent rows"
-                .to_owned(),
+            character_definition:
+                "Unicode Script=Han, excluding iteration marks as independent rows".to_owned(),
             denominator: "all emitted Han occurrences after iteration-mark expansion".to_owned(),
-            iteration_marks: ["U+3005", "U+303B", "U+16FE3"]
-                .map(str::to_owned)
-                .to_vec(),
+            iteration_marks: ["U+3005", "U+303B", "U+16FE3"].map(str::to_owned).to_vec(),
         },
         statistics: stats,
         output: OutputMetadata {
@@ -279,13 +290,7 @@ fn define_metadata(
                 .to_vec(),
             sort: "raw_count descending, then Unicode scalar value ascending".to_owned(),
         },
-        licensing: LicensingMetadata {
-            dataset: "CC0-1.0, to the extent rights are held by the dataset producer".to_owned(),
-            source_text: "Wikimedia text is generally CC BY-SA 4.0 and GFDL; exceptions may apply"
-                .to_owned(),
-            notice: "Computed factual statistics only; Wikimedia prose is neither redistributed nor relicensed"
-                .to_owned(),
-        },
+        licensing: LicensingMetadata::aggregate_counts(),
     };
     Ok(metadata)
 }

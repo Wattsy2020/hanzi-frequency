@@ -111,17 +111,32 @@ applies the following rules.
    ascending Unicode code points, which typically come from character lists.
    Discard mixed tokens such as `2000年`, `T恤` and `出し` whole. For example,
    `2000年` contributes nothing to `年`.
-3. Combine the counts of exact spellings listed in
-   [variants.tsv](src/word/variants.tsv). For example, `位於` and `位于`
-   share one row under `位于`. Unlisted words keep their original spelling.
+3. Combine exact whole-word variants using the OpenCC rules below. For
+   example, `位於` and `位于` share one row under `位于`.
 4. Publish only words with at least two occurrences after merging. Calculate
    each rate per million eligible occurrences, including words seen once.
    The sum of the published raw counts plus `omitted_singletons` equals
    `eligible_tokens` in `data/word-frequency.metadata.json`.
 
+## Word spelling normalization
+
+The word counter builds its mappings offline from the OpenCC tables bundled
+with `zhconv` 0.4.1. It combines traditional-to-simplified phrases with the
+reverse of simplified-to-traditional phrases. It also checks the spellings
+produced by the same mainland conversion used for prose. This catches
+partially converted tokens such as `属於` alongside `屬於` and `属于`.
+
+Automatic merges require two observed multi-character words and a unique
+target. Canonical spellings stay fixed. For example, `乾燥` can merge into
+`干燥` while `乾隆` remains intact. [Local exceptions](src/word/exceptions.tsv)
+take precedence. A row with two different spellings always maps the first to
+the second. Identical spellings protect a word from automatic conversion.
+After editing the exceptions, rebuild the binary and run `count-words` to
+reuse the existing segmented corpus.
+
 ## Licensing and provenance
 
-See [the dataset notice](NOTICE.md), [the character dataset dedication](DATA_LICENSE.md)
+See [the dataset notice](NOTICE.md), [the CC0 dedication for both datasets](DATA_LICENSE.md)
 and the repository's [MIT](LICENSE-MIT) and [Apache](LICENSE-APACHE) licenses.
 The local cache contains Wikipedia prose and third-party dependencies. Consult the
 [dump legal notice][dump-legal], [Wikimedia terms][terms] and [Stanford licensing

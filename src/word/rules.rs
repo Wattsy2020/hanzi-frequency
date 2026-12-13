@@ -32,31 +32,9 @@ pub(super) fn eligible(word: &str) -> bool {
     !word.is_empty()
 }
 
-pub(super) fn variants() -> impl Iterator<Item = (&'static str, &'static str)> {
-    include_str!("variants.tsv").lines().skip(1).map(|line| {
-        line.split_once('\t')
-            .expect("each spelling in variants.tsv must have a canonical form")
-    })
-}
-
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
-
     use super::*;
-
-    #[test]
-    fn variants_are_unique_eligible_and_resolve_in_one_step() {
-        let mut sources = HashSet::new();
-        for (variant, canonical) in variants() {
-            assert!(eligible(variant), "{variant}");
-            assert!(eligible(canonical), "{canonical}");
-            assert!(sources.insert(variant), "duplicate variant {variant}");
-        }
-        for (_, canonical) in variants() {
-            assert!(!sources.contains(canonical), "chained variant {canonical}");
-        }
-    }
 
     #[test]
     fn inventories_require_eight_consecutive_code_points_in_one_run() {

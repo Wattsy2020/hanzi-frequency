@@ -1,5 +1,6 @@
 //! Word frequencies are calculated exclusively from the finished token stream.
 mod rules;
+mod variants;
 
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -10,7 +11,7 @@ use serde::Serialize;
 
 use crate::count::{Frequencies, unicode_version};
 use crate::download::sha1_file;
-use crate::process::{self, OutputMetadata, ToolMetadata};
+use crate::process::{self, LicensingMetadata, OutputMetadata, ToolMetadata};
 use crate::segment::{Corpus, CorpusMetadata, Sentence};
 
 #[derive(Serialize, Debug)]
@@ -24,6 +25,7 @@ pub struct WordMetadata {
     pub eligible_tokens: u64,
     pub omitted_singletons: u64,
     pub output: OutputMetadata,
+    pub licensing: LicensingMetadata,
 }
 
 fn read_words(reader: impl BufRead, metadata: &CorpusMetadata) -> Result<Frequencies<String>> {
@@ -47,10 +49,7 @@ fn read_words(reader: impl BufRead, metadata: &CorpusMetadata) -> Result<Frequen
         sentences == metadata.sentences && tokens == metadata.tokens,
         "corpus totals disagree with its metadata"
     );
-    // Merge once per spelling pair, before deciding which rows to publish.
-    for (variant, canonical) in rules::variants() {
-        words.merge(variant.to_owned(), canonical.to_owned());
-    }
+    variants::merge(&mut words);
     Ok(words)
 }
 
@@ -72,7 +71,8 @@ pub fn count_words(corpus: &Corpus, output: &Path, metadata_path: &Path) -> Resu
         counting: concat!(
             "Skip standalone 参考文献, 参考资料, 外部链接 and 外部连结 headings and rows with an initial | token and a later || separator. ",
             "Count whole Han tokens without iteration marks, CJK or Kangxi radicals, or runs of eight consecutive ascending code points. ",
-            "Merge exact spellings from src/word/variants.tsv. Omit singletons from the TSV but include them in the per-million denominator."
+            "Merge observed whole-word spellings using OpenCC phrase tables from zhconv 0.4.1 and src/word/exceptions.tsv. ",
+            "Omit singletons from the TSV but include them in the per-million denominator."
         ),
         eligible_tokens: words.total(),
         omitted_singletons: words.distinct() as u64 - nrows,
@@ -85,6 +85,7 @@ pub fn count_words(corpus: &Corpus, output: &Path, metadata_path: &Path) -> Resu
                 .to_vec(),
             sort: "raw_count descending, then Unicode scalar sequence ascending".into(),
         },
+        licensing: LicensingMetadata::aggregate_counts(),
     };
     process::write_json(metadata_path, &metadata)?;
     Ok(metadata)

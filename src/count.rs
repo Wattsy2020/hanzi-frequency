@@ -109,6 +109,10 @@ impl<T: Ord + Hash> Frequencies<T> {
         self.counts.len()
     }
 
+    pub(crate) fn contains(&self, value: &T) -> bool {
+        self.counts.contains_key(value)
+    }
+
     /// Combine two spellings without changing the number of occurrences.
     pub(crate) fn merge(&mut self, variant: T, canonical: T) {
         if let Some(count) = self.counts.remove(&variant) {

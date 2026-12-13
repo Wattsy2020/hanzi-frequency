@@ -16,7 +16,8 @@ for particular contributions and embedded material. Consult:
 - <https://www.gnu.org/licenses/fdl-1.3.html>
 
 The TSVs contain aggregate counts for characters and segmented words.
-The CC0 dedication in `DATA_LICENSE.md` lists the character dataset files.
+The [CC0 dedication](DATA_LICENSE.md) covers the producer's rights in both
+frequency TSVs and their metadata.
 The compressed corpus contains tokenized Wikipedia prose and stays in the local cache.
 
 Word segmentation uses the Chinese Penn Treebank model in
@@ -24,8 +25,12 @@ Word segmentation uses the Chinese Penn Treebank model in
 The tool fetches the code and Chinese models separately. Their version and
 the segmentation rules appear in the corpus and word metadata.
 
-Mainland conversion uses OpenCC-derived dictionaries distributed under
-Apache-2.0 through `zhconv`. This build disables `zhconv`'s GPL-licensed
-MediaWiki table feature while retaining its parser for page-local inline
-conversion syntax. See <https://github.com/BYVoid/OpenCC> and
-<https://github.com/Gowee/zhconv-rs#license>.
+Mainland conversion and word spelling normalization use dictionaries from
+[OpenCC](https://github.com/BYVoid/OpenCC) by BYVoid and contributors,
+distributed under [Apache-2.0](LICENSE-APACHE). The pinned
+[`zhconv` 0.4.1](https://github.com/Gowee/zhconv-rs#license) dependency
+bundles OpenCC revision [`eec2a142`](https://github.com/BYVoid/OpenCC/tree/eec2a142e9debfc2c6070d349a4bd183c4a5e046/data/dictionary).
+The word counter combines the forward and reversed phrase mappings with
+[local exceptions](src/word/exceptions.tsv). The build disables `zhconv`'s
+GPL-licensed MediaWiki table feature while retaining its parser for page-local
+inline conversion syntax.

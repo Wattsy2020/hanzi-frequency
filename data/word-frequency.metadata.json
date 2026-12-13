@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-13T02:19:44.956342Z",
+  "generated_at": "2026-12-13T03:21:18.357281Z",
   "tool": {
     "name": "hanzi-frequency",
     "version": "0.1.0"
@@ -23,18 +23,23 @@
     "tokens": 639050285,
     "sha1": "ad6aac92c8abc43a6c5df21cf948261a5f281b93"
   },
-  "counting": "Skip standalone 参考文献, 参考资料, 外部链接 and 外部连结 headings and rows with an initial | token and a later || separator. Count whole Han tokens without iteration marks, CJK or Kangxi radicals, or runs of eight consecutive ascending code points. Merge exact spellings from src/word/variants.tsv. Omit singletons from the TSV but include them in the per-million denominator.",
+  "counting": "Skip standalone 参考文献, 参考资料, 外部链接 and 外部连结 headings and rows with an initial | token and a later || separator. Count whole Han tokens without iteration marks, CJK or Kangxi radicals, or runs of eight consecutive ascending code points. Merge observed whole-word spellings using OpenCC phrase tables from zhconv 0.4.1 and src/word/exceptions.tsv. Omit singletons from the TSV but include them in the per-million denominator.",
   "eligible_tokens": 447378960,
-  "omitted_singletons": 3111845,
+  "omitted_singletons": 3111044,
   "output": {
     "path": "data/word-frequency.tsv",
-    "rows": 2365340,
-    "sha1": "1073c987d3fb70252a70431bd30bbea27d1201c2",
+    "rows": 2364279,
+    "sha1": "c1570af5b1fe9dd381506376f6c9f7dfce9680c2",
     "columns": [
       "word",
       "raw_count",
       "count_per_million"
     ],
     "sort": "raw_count descending, then Unicode scalar sequence ascending"
+  },
+  "licensing": {
+    "dataset": "CC0-1.0, to the extent rights are held by the dataset producer",
+    "source_text": "Wikimedia text is generally CC BY-SA 4.0 and GFDL; exceptions may apply",
+    "notice": "Computed factual statistics only; Wikimedia prose is neither redistributed nor relicensed"
   }
 }

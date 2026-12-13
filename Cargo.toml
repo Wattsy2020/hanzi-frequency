@@ -21,7 +21,7 @@ thiserror = "2.0"
 unicode-script = "0.5.8"
 url = "2.5"
 wikrs = "0.4.0"
-zhconv = { version = "0.4.1", default-features = false, features = ["compress", "opencc"] }
+zhconv = { version = "=0.4.1", default-features = false, features = ["compress", "opencc"] }
 zstd = "0.13"
 
 [dev-dependencies]
