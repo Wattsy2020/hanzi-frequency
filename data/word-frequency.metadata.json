@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T14:04:48.660636Z",
+  "generated_at": "2026-12-13T02:19:44.956342Z",
   "tool": {
     "name": "hanzi-frequency",
     "version": "0.1.0"
@@ -23,12 +23,13 @@
     "tokens": 639050285,
     "sha1": "ad6aac92c8abc43a6c5df21cf948261a5f281b93"
   },
-  "counting": "Count exact tokens containing at least one Han character other than an iteration mark. Normalize by all eligible token occurrences.",
-  "eligible_tokens": 477581997,
+  "counting": "Skip standalone 参考文献, 参考资料, 外部链接 and 外部连结 headings and rows with an initial | token and a later || separator. Count whole Han tokens without iteration marks, CJK or Kangxi radicals, or runs of eight consecutive ascending code points. Merge exact spellings from src/word/variants.tsv. Omit singletons from the TSV but include them in the per-million denominator.",
+  "eligible_tokens": 447378960,
+  "omitted_singletons": 3111845,
   "output": {
     "path": "data/word-frequency.tsv",
-    "rows": 6877111,
-    "sha1": "ec883a2197c3e552858b8134bd4a1f95d4a89bae",
+    "rows": 2365340,
+    "sha1": "1073c987d3fb70252a70431bd30bbea27d1201c2",
     "columns": [
       "word",
       "raw_count",

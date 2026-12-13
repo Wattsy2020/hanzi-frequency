@@ -65,7 +65,7 @@ impl HanCounter {
 
     pub fn rows(&self) -> Vec<FrequencyRow> {
         self.frequencies
-            .ranked()
+            .ranked(1)
             .map(|(character, raw_count, count_per_million)| FrequencyRow {
                 character: character.as_char(),
                 raw_count,
@@ -105,8 +105,21 @@ impl<T: Ord + Hash> Frequencies<T> {
         self.total
     }
 
-    pub(crate) fn ranked(&self) -> impl ExactSizeIterator<Item = (&T, u64, f64)> {
-        let mut rows: Vec<_> = self.counts.iter().collect();
+    pub(crate) fn distinct(&self) -> usize {
+        self.counts.len()
+    }
+
+    /// Combine two spellings without changing the number of occurrences.
+    pub(crate) fn merge(&mut self, variant: T, canonical: T) {
+        if let Some(count) = self.counts.remove(&variant) {
+            // The sum of any two counts cannot exceed the checked total.
+            *self.counts.entry(canonical).or_default() += count;
+        }
+    }
+
+    /// The publication threshold affects only the rows, never the denominator.
+    pub(crate) fn ranked(&self, minimum: u64) -> impl ExactSizeIterator<Item = (&T, u64, f64)> {
+        let mut rows: Vec<_> = self.counts.iter().filter(|(_, n)| **n >= minimum).collect();
         rows.sort_unstable_by(|(a, left), (b, right)| right.cmp(left).then_with(|| a.cmp(b)));
         rows.into_iter()
             .map(|(key, &count)| (key, count, count as f64 * 1_000_000.0 / self.total as f64))

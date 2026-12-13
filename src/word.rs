@@ -1,4 +1,6 @@
 //! Word frequencies are calculated exclusively from the finished token stream.
+mod rules;
+
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -6,7 +8,7 @@ use std::path::Path;
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
-use crate::count::{Frequencies, HanCharacter, unicode_version};
+use crate::count::{Frequencies, unicode_version};
 use crate::download::sha1_file;
 use crate::process::{self, OutputMetadata, ToolMetadata};
 use crate::segment::{Corpus, CorpusMetadata, Sentence};
@@ -20,6 +22,7 @@ pub struct WordMetadata {
     pub corpus: CorpusMetadata,
     pub counting: &'static str,
     pub eligible_tokens: u64,
+    pub omitted_singletons: u64,
     pub output: OutputMetadata,
 }
 
@@ -33,27 +36,28 @@ fn read_words(reader: impl BufRead, metadata: &CorpusMetadata) -> Result<Frequen
             .with_context(|| format!("invalid sentence at line {sentences}"))?;
         let sentence = sentence.into_tokens();
         tokens += sentence.len() as u64;
-        for token in sentence {
-            if token.chars().any(|c| HanCharacter::new(c).is_some()) {
-                ensure!(
-                    !token.contains(['\t', '\r', '\n']),
-                    "word contains a TSV delimiter at line {sentences}"
-                );
-                words.increment(token)?;
-            }
+        if rules::skip_record(&sentence) {
+            continue;
+        }
+        for token in sentence.into_iter().filter(|word| rules::eligible(word)) {
+            words.increment(token)?;
         }
     }
     ensure!(
         sentences == metadata.sentences && tokens == metadata.tokens,
         "corpus totals disagree with its metadata"
     );
+    // Merge once per spelling pair, before deciding which rows to publish.
+    for (variant, canonical) in rules::variants() {
+        words.merge(variant.to_owned(), canonical.to_owned());
+    }
     Ok(words)
 }
 
 pub fn count_words(corpus: &Corpus, output: &Path, metadata_path: &Path) -> Result<WordMetadata> {
     let decoder = zstd::Decoder::new(File::open(corpus.path())?)?;
     let words = read_words(BufReader::new(decoder), corpus.metadata())?;
-    let rows = words.ranked();
+    let rows = words.ranked(2);
     let nrows = rows.len() as u64;
     process::write_tsv(output, "word", rows)?;
     let metadata = WordMetadata {
@@ -65,8 +69,13 @@ pub fn count_words(corpus: &Corpus, output: &Path, metadata_path: &Path) -> Resu
         },
         unicode_version: unicode_version(),
         corpus: corpus.metadata().clone(),
-        counting: "Count exact tokens containing at least one Han character other than an iteration mark. Normalize by all eligible token occurrences.",
+        counting: concat!(
+            "Skip standalone 参考文献, 参考资料, 外部链接 and 外部连结 headings and rows with an initial | token and a later || separator. ",
+            "Count whole Han tokens without iteration marks, CJK or Kangxi radicals, or runs of eight consecutive ascending code points. ",
+            "Merge exact spellings from src/word/variants.tsv. Omit singletons from the TSV but include them in the per-million denominator."
+        ),
         eligible_tokens: words.total(),
+        omitted_singletons: words.distinct() as u64 - nrows,
         output: OutputMetadata {
             path: output.display().to_string(),
             rows: nrows,

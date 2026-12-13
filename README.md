@@ -98,12 +98,26 @@ including radicals, Han numerals and supplementary ideographs. U+3005,
 U+303B and U+16FE3 repeat the immediately preceding Han character if present.
 The denominator includes all Han occurrences after this expansion.
 
-**Words.** Keep each complete token that contains at least one Han character.
-An iteration mark alone does not qualify. Count the token exactly as emitted,
-without expanding iteration marks. In the last example, `T恤` counts as one
-word. `AI`, `3` and `。` stay in the corpus. Six occurrences contribute to the
-denominator. Divide each word's count by the total eligible occurrences
-across the entire corpus and multiply by one million.
+**Words.** The segmented corpus retains every token. Only the word counter
+applies the following rules.
+
+1. Skip four common headings when they occupy an entire record, tokenized as
+   `["参考","文献"]`, `["参考","资料"]`, `["外部","链接"]` or `["外部","连结"]`.
+   Keep the same words in longer passages. Skip leftover table markup when
+   the first token is `|` and a later token contains `||`.
+2. Require every character in a word to have [Script=Han][unicode-scripts].
+   Exclude iteration marks, CJK Radicals Supplement and Kangxi Radicals
+   (U+2E80–U+2FDF). Skip tokens containing a run of eight or more consecutive
+   ascending Unicode code points, which typically come from character lists.
+   Discard mixed tokens such as `2000年`, `T恤` and `出し` whole. For example,
+   `2000年` contributes nothing to `年`.
+3. Combine the counts of exact spellings listed in
+   [variants.tsv](src/word/variants.tsv). For example, `位於` and `位于`
+   share one row under `位于`. Unlisted words keep their original spelling.
+4. Publish only words with at least two occurrences after merging. Calculate
+   each rate per million eligible occurrences, including words seen once.
+   The sum of the published raw counts plus `omitted_singletons` equals
+   `eligible_tokens` in `data/word-frequency.metadata.json`.
 
 ## Licensing and provenance
 

@@ -86,7 +86,7 @@ fn invalid_or_interrupted_output_never_replaces_the_previous_corpus() {
 }
 
 #[test]
-fn only_eligible_occurrences_contribute_to_the_denominator() {
+fn eligible_singletons_contribute_to_rates_but_have_no_row() {
     let dir = tempdir().unwrap();
     let corpus = corpus(
         dir.path(),
@@ -95,35 +95,113 @@ fn only_eligible_occurrences_contribute_to_the_denominator() {
     let output = dir.path().join("words.tsv");
     let metadata = count_words(&corpus, &output, &dir.path().join("words.json")).unwrap();
     assert_eq!(metadata.eligible_tokens, 5);
-    assert_eq!(metadata.output.rows, 3);
+    assert_eq!(metadata.omitted_singletons, 1);
+    assert_eq!(metadata.output.rows, 2);
     assert_eq!(
         fs::read_to_string(output).unwrap(),
         concat!(
             "word\traw_count\tcount_per_million\n",
             "我\t2\t400000.000000\n",
-            "爱\t2\t400000.000000\n",
-            "北京\t1\t200000.000000\n"
+            "爱\t2\t400000.000000\n"
         )
     );
 }
 
 #[test]
-fn mixed_words_are_counted_whole_and_no_matches_give_a_header_only() {
+fn only_whole_han_tokens_count_without_stripping_other_characters() {
     let dir = tempdir().unwrap();
     let output = dir.path().join("words.tsv");
     let metadata = dir.path().join("words.json");
-    let mixed = corpus(dir.path(), r#"[["T恤","A股","𠀀","AI","2024","。"]]"#);
-    count_words(&mixed, &output, &metadata).unwrap();
+    let mixed = corpus(
+        dir.path(),
+        r#"[["年","年","2000年","五月","五月","𠀀","𠀀","T恤","A股","出し","テレビ朝日"]]
+[["人々","王·李","第１名","AI","2024","。"]]"#,
+    );
+    let result = count_words(&mixed, &output, &metadata).unwrap();
+    assert_eq!(result.eligible_tokens, 6);
+    assert_eq!(result.output.rows, 3);
     assert_eq!(
         fs::read_to_string(&output).unwrap(),
         concat!(
             "word\traw_count\tcount_per_million\n",
-            "A股\t1\t333333.333333\n",
-            "T恤\t1\t333333.333333\n",
-            "𠀀\t1\t333333.333333\n"
+            "五月\t2\t333333.333333\n",
+            "年\t2\t333333.333333\n",
+            "𠀀\t2\t333333.333333\n"
         )
     );
-    let empty = corpus(dir.path(), r#"[["123","AI","。"]]"#);
+}
+
+#[test]
+fn skip_navigation_and_table_records_but_keep_prose_and_ordinary_fragments() {
+    let dir = tempdir().unwrap();
+    let input = corpus(
+        dir.path(),
+        r#"[["参考","文献"],["参考","资料"],["外部","连结"],["外部","链接"]]
+[["|","小","行星","123||","索科罗"],["|","小","行星","||","索科罗"]]
+[["参考","文献","。"],["参考"],["文献"],["行星","||"],["|","行星"]]"#,
+    );
+    let output = dir.path().join("words.tsv");
+    let metadata = count_words(&input, &output, &dir.path().join("words.json")).unwrap();
+    assert_eq!(metadata.eligible_tokens, 6);
+    assert_eq!(metadata.omitted_singletons, 0);
+    assert_eq!(
+        fs::read_to_string(output).unwrap(),
+        concat!(
+            "word\traw_count\tcount_per_million\n",
+            "参考\t2\t333333.333333\n",
+            "文献\t2\t333333.333333\n",
+            "行星\t2\t333333.333333\n"
+        )
+    );
+}
+
+#[test]
+fn merge_only_listed_spellings_before_omitting_singletons() {
+    let dir = tempdir().unwrap();
+    let input = corpus(
+        dir.path(),
+        r#"[["位於","由於","於陵","著作"],["位于","由于","由於","於陵","著作"]]"#,
+    );
+    let output = dir.path().join("words.tsv");
+    let metadata = count_words(&input, &output, &dir.path().join("words.json")).unwrap();
+    assert_eq!(metadata.eligible_tokens, 9);
+    assert_eq!(metadata.omitted_singletons, 0);
+    assert_eq!(
+        fs::read_to_string(output).unwrap(),
+        concat!(
+            "word\traw_count\tcount_per_million\n",
+            "由于\t3\t333333.333333\n",
+            "位于\t2\t222222.222222\n",
+            "於陵\t2\t222222.222222\n",
+            "著作\t2\t222222.222222\n"
+        )
+    );
+}
+
+#[test]
+fn only_singletons_after_cleaning_gives_a_header_only() {
+    let dir = tempdir().unwrap();
+    let input = corpus(
+        dir.path(),
+        r#"[["文化","⽂化","⻄式","西式","字一丁丂七丄丅丆万尾","㚰㚱㚲㚳㚴㚵㚶㚷"]]"#,
+    );
+    let output = dir.path().join("words.tsv");
+    let metadata = count_words(&input, &output, &dir.path().join("words.json")).unwrap();
+    assert_eq!(metadata.eligible_tokens, 2);
+    assert_eq!(metadata.omitted_singletons, 2);
+    assert_eq!(metadata.output.rows, 0);
+    assert_eq!(
+        fs::read_to_string(output).unwrap(),
+        "word\traw_count\tcount_per_million\n"
+    );
+}
+
+#[test]
+fn no_eligible_words_gives_a_header_only() {
+    let dir = tempdir().unwrap();
+    let output = dir.path().join("words.tsv");
+    let metadata = dir.path().join("words.json");
+    let empty = corpus(dir.path(), r#"[["123","AI","。","2000年","出し"]]"#);
     let result = count_words(&empty, &output, &metadata).unwrap();
     assert_eq!(result.eligible_tokens, 0);
     assert_eq!(
