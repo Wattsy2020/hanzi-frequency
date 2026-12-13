@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-12T14:04:48.660636Z",
+  "tool": {
+    "name": "hanzi-frequency",
+    "version": "0.1.0"
+  },
+  "unicode_version": "17.0.0",
+  "corpus": {
+    "source": {
+      "dump_url": "https://dumps.wikimedia.org/zhwiki/20260901/zhwiki-20260901-pages-articles.xml.bz2",
+      "dump_date": "20260901",
+      "size_bytes": 3400882048,
+      "sha1": "0daba849dd035633005acb7b98ddcf8d2ca3bd15"
+    },
+    "segmentation": {
+      "corenlp": "4.6.0",
+      "model": "ctb.gz + dict-chris6.ser.gz, SIGHAN postprocessing",
+      "preprocessing": "zhwiki main prose, zh-CN, lines and cells, CTB sentences v1",
+      "format": "jsonl.zst token arrays v1"
+    },
+    "sentences": 52248367,
+    "tokens": 639050285,
+    "sha1": "ad6aac92c8abc43a6c5df21cf948261a5f281b93"
+  },
+  "counting": "Count exact tokens containing at least one Han character other than an iteration mark. Normalize by all eligible token occurrences.",
+  "eligible_tokens": 477581997,
+  "output": {
+    "path": "data/word-frequency.tsv",
+    "rows": 6877111,
+    "sha1": "ec883a2197c3e552858b8134bd4a1f95d4a89bae",
+    "columns": [
+      "word",
+      "raw_count",
+      "count_per_million"
+    ],
+    "sort": "raw_count descending, then Unicode scalar sequence ascending"
+  }
+}

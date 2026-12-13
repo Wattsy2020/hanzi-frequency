@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::hash::Hash;
 
 use serde::Serialize;
 use thiserror::Error;
@@ -6,7 +7,7 @@ use unicode_script::{Script, UnicodeScript};
 
 pub const ITERATION_MARKS: [char; 3] = ['\u{3005}', '\u{303b}', '\u{16fe3}'];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HanCharacter(char);
 
 impl HanCharacter {
@@ -22,14 +23,13 @@ impl HanCharacter {
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum CountError {
-    #[error("character count overflowed u64")]
+    #[error("frequency count overflowed u64")]
     Overflow,
 }
 
 #[derive(Debug, Default)]
 pub struct HanCounter {
-    counts: HashMap<HanCharacter, u64>,
-    total: u64,
+    frequencies: Frequencies<HanCharacter>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -46,10 +46,10 @@ impl HanCounter {
         for character in text.chars() {
             if is_iteration_mark(character) {
                 if let Some(previous) = predecessor {
-                    self.increment(previous)?;
+                    self.frequencies.increment(previous)?;
                 }
             } else if let Some(han) = HanCharacter::new(character) {
-                self.increment(han)?;
+                self.frequencies.increment(han)?;
                 predecessor = Some(han);
             } else {
                 predecessor = None;
@@ -60,42 +60,56 @@ impl HanCounter {
     }
 
     pub fn total(&self) -> u64 {
-        self.total
+        self.frequencies.total()
     }
 
     pub fn rows(&self) -> Vec<FrequencyRow> {
-        let denominator = self.total as f64;
-        let mut rows = self
-            .counts
-            .iter()
-            .map(|(character, &raw_count)| FrequencyRow {
+        self.frequencies
+            .ranked()
+            .map(|(character, raw_count, count_per_million)| FrequencyRow {
                 character: character.as_char(),
                 raw_count,
-                count_per_million: raw_count as f64 * 1_000_000.0 / denominator,
+                count_per_million,
             })
-            .collect::<Vec<_>>();
-
-        rows.sort_unstable_by(|left, right| {
-            right
-                .raw_count
-                .cmp(&left.raw_count)
-                .then_with(|| left.character.cmp(&right.character))
-        });
-        rows
+            .collect()
     }
+}
 
-    fn increment(&mut self, character: HanCharacter) -> Result<(), CountError> {
-        let next_count = self
-            .counts
-            .get(&character)
-            .copied()
-            .unwrap_or_default()
-            .checked_add(1)
-            .ok_or(CountError::Overflow)?;
+/// Counts values to later produce frequency info for each value
+#[derive(Debug)]
+pub(crate) struct Frequencies<T> {
+    // the denominator and the individual counts always advance together
+    counts: HashMap<T, u64>,
+    total: u64,
+}
+
+impl<T> Default for Frequencies<T> {
+    fn default() -> Self {
+        Self {
+            counts: HashMap::new(),
+            total: 0,
+        }
+    }
+}
+
+impl<T: Ord + Hash> Frequencies<T> {
+    pub(crate) fn increment(&mut self, value: T) -> Result<(), CountError> {
         let next_total = self.total.checked_add(1).ok_or(CountError::Overflow)?;
-        self.counts.insert(character, next_count);
+        let count = self.counts.entry(value).or_default();
+        *count = count.checked_add(1).ok_or(CountError::Overflow)?;
         self.total = next_total;
         Ok(())
+    }
+
+    pub(crate) fn total(&self) -> u64 {
+        self.total
+    }
+
+    pub(crate) fn ranked(&self) -> impl ExactSizeIterator<Item = (&T, u64, f64)> {
+        let mut rows: Vec<_> = self.counts.iter().collect();
+        rows.sort_unstable_by(|(a, left), (b, right)| right.cmp(left).then_with(|| a.cmp(b)));
+        rows.into_iter()
+            .map(|(key, &count)| (key, count, count as f64 * 1_000_000.0 / self.total as f64))
     }
 }
 
@@ -159,17 +173,23 @@ mod tests {
     #[test]
     fn overflow_is_reported_without_partially_updating_the_counter() {
         let character = HanCharacter::new('人').unwrap();
-        let mut count_overflow = HanCounter::default();
+        let mut count_overflow = Frequencies::default();
         count_overflow.counts.insert(character, u64::MAX);
-        assert_eq!(count_overflow.count_text("人"), Err(CountError::Overflow));
+        assert_eq!(
+            count_overflow.increment(character),
+            Err(CountError::Overflow)
+        );
         assert_eq!(count_overflow.counts[&character], u64::MAX);
         assert_eq!(count_overflow.total, 0);
 
-        let mut total_overflow = HanCounter {
+        let mut total_overflow = Frequencies {
             counts: HashMap::from([(character, 7)]),
             total: u64::MAX,
         };
-        assert_eq!(total_overflow.count_text("人"), Err(CountError::Overflow));
+        assert_eq!(
+            total_overflow.increment(character),
+            Err(CountError::Overflow)
+        );
         assert_eq!(total_overflow.counts[&character], 7);
         assert_eq!(total_overflow.total, u64::MAX);
     }

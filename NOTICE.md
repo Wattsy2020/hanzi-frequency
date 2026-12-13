@@ -1,9 +1,9 @@
 # Dataset provenance and attribution notice
 
-The frequency dataset is computed from a dated Chinese Wikipedia (`zhwiki`)
+Both frequency datasets are computed from a single dated Chinese Wikipedia (`zhwiki`)
 `pages-articles.xml.bz2` dump published by Wikimedia. The exact immutable dump
 URL, date, size, and SHA-1 are recorded in
-`data/hanzi-frequency.metadata.json`. Article-specific attribution and revision
+`data/hanzi-frequency.metadata.json` and `data/word-frequency.metadata.json`. Article-specific attribution and revision
 history are available through <https://zh.wikipedia.org/>.
 
 Wikimedia text is generally licensed under Creative Commons Attribution-
@@ -15,10 +15,14 @@ for particular contributions and embedded material. Consult:
 - <https://creativecommons.org/licenses/by-sa/4.0/>
 - <https://www.gnu.org/licenses/fdl-1.3.html>
 
-The TSV reports only individual Unicode Han characters and computed frequency
-statistics. It does not contain or redistribute Wikipedia article prose. The
-dataset producer's CC0 dedication in `DATA_LICENSE.md` applies only to rights
-held by that producer and does not relicense Wikimedia content.
+The TSVs contain aggregate counts for characters and segmented words.
+The CC0 dedication in `DATA_LICENSE.md` lists the character dataset files.
+The compressed corpus contains tokenized Wikipedia prose and stays in the local cache.
+
+Word segmentation uses the Chinese Penn Treebank model in
+[Stanford CoreNLP](https://stanfordnlp.github.io/CoreNLP/tools_segmenter.html).
+The tool fetches the code and Chinese models separately. Their version and
+the segmentation rules appear in the corpus and word metadata.
 
 Mainland conversion uses OpenCC-derived dictionaries distributed under
 Apache-2.0 through `zhconv`. This build disables `zhconv`'s GPL-licensed

@@ -466,12 +466,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "sha2",
  "tempfile",
  "thiserror",
  "unicode-script",
  "url",
  "wikrs",
  "zhconv",
+ "zstd",
 ]
 
 [[package]]

@@ -125,6 +125,8 @@ pub enum ProcessError {
         #[source]
         source: io::Error,
     },
+    #[error("failed to stream article text to CoreNLP: {0}")]
+    Segment(#[source] io::Error),
     #[error("failed to serialize metadata: {0}")]
     MetadataJson(#[from] serde_json::Error),
     #[error("download manifest size {manifest_size} does not match input size {input_size}")]
@@ -137,17 +139,25 @@ pub enum ProcessError {
 }
 
 pub fn process_dump(request: &ProcessRequest) -> Result<DatasetMetadata, ProcessError> {
-    let source_metadata = source_metadata(request)?;
-    let mut pages = wikrs::dump::open(&request.input).map_err(|source| ProcessError::OpenDump {
-        path: request.input.clone(),
+    let source = source_metadata(&request.input, request.source.as_ref())?;
+    let mut counter = HanCounter::default();
+    let stats = visit_prose(&request.input, |prose| Ok(counter.count_text(prose)?))?;
+    write_characters(request, source, stats, counter)
+}
+
+pub(crate) fn visit_prose(
+    input: &Path,
+    mut visit: impl FnMut(&str) -> Result<(), ProcessError>,
+) -> Result<ProcessingStats, ProcessError> {
+    let mut pages = wikrs::dump::open(input).map_err(|source| ProcessError::OpenDump {
+        path: input.to_owned(),
         source,
     })?;
     let mut stats = ProcessingStats::default();
-    let mut counter = HanCounter::default();
 
     for page in &mut pages {
         let page = page.map_err(|source| ProcessError::ReadDump {
-            path: request.input.clone(),
+            path: input.to_owned(),
             source,
         })?;
         stats.pages_seen = checked_increment(stats.pages_seen)?;
@@ -191,13 +201,27 @@ pub fn process_dump(request: &ProcessRequest) -> Result<DatasetMetadata, Process
         }
 
         let prose = wikrs::render::plain(&parsed.nodes);
-        counter.count_text(&prose)?;
+        visit(&prose)?;
         stats.article_pages_processed = checked_increment(stats.article_pages_processed)?;
     }
 
+    Ok(stats)
+}
+
+pub(crate) fn write_characters(
+    request: &ProcessRequest,
+    source_metadata: SourceMetadata,
+    mut stats: ProcessingStats,
+    counter: HanCounter,
+) -> Result<DatasetMetadata, ProcessError> {
     stats.total_han_characters = counter.total();
     let rows = counter.rows();
-    write_tsv(&request.output, &rows)?;
+    write_tsv(
+        &request.output,
+        "character",
+        rows.iter()
+            .map(|r| (r.character, r.raw_count, r.count_per_million)),
+    )?;
 
     let metadata = define_metadata(request, source_metadata, stats, rows.len())?;
     write_json(&request.metadata, &metadata)?;
@@ -274,15 +298,17 @@ pub fn default_metadata_path(output: &Path) -> PathBuf {
     output.with_file_name(format!("{stem}.metadata.json"))
 }
 
-fn source_metadata(request: &ProcessRequest) -> Result<SourceMetadata, ProcessError> {
-    let input_size = fs::metadata(&request.input)
-        .map_err(|source| io_error(&request.input, source))?
+pub(crate) fn source_metadata(
+    input: &Path,
+    source: Option<&DownloadManifest>,
+) -> Result<SourceMetadata, ProcessError> {
+    let input_size = fs::metadata(input)
+        .map_err(|source| io_error(input, source))?
         .len();
-    let manifest = match &request.source {
+    let manifest = match source {
         Some(manifest) => Some(manifest.clone()),
-        None => load_manifest(&request.input)?,
+        None => load_manifest(input)?,
     };
-
     if let Some(manifest) = manifest {
         if manifest.size != input_size {
             return Err(ProcessError::ManifestSizeMismatch {
@@ -290,7 +316,7 @@ fn source_metadata(request: &ProcessRequest) -> Result<SourceMetadata, ProcessEr
                 input_size,
             });
         }
-        let input_sha1 = sha1_file(&request.input)?;
+        let input_sha1 = sha1_file(input)?;
         if !manifest.sha1.eq_ignore_ascii_case(&input_sha1) {
             return Err(ProcessError::ManifestChecksumMismatch {
                 manifest_sha1: manifest.sha1,
@@ -306,9 +332,9 @@ fn source_metadata(request: &ProcessRequest) -> Result<SourceMetadata, ProcessEr
     } else {
         Ok(SourceMetadata {
             dump_url: None,
-            dump_date: infer_dump_date(&request.input),
+            dump_date: infer_dump_date(input),
             size_bytes: input_size,
-            sha1: sha1_file(&request.input)?,
+            sha1: sha1_file(input)?,
         })
     }
 }
@@ -321,20 +347,20 @@ fn infer_dump_date(path: &Path) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn write_tsv(path: &Path, rows: &[crate::count::FrequencyRow]) -> Result<(), ProcessError> {
+pub(crate) fn write_tsv<T: std::fmt::Display>(
+    path: &Path,
+    column: &str,
+    rows: impl IntoIterator<Item = (T, u64, f64)>,
+) -> Result<(), ProcessError> {
     create_parent(path)?;
     let temporary = temporary_path(path);
     let file = File::create(&temporary).map_err(|source| io_error(&temporary, source))?;
     let mut writer = BufWriter::new(file);
-    writeln!(writer, "character\traw_count\tcount_per_million")
+    writeln!(writer, "{column}\traw_count\tcount_per_million")
         .map_err(|source| io_error(&temporary, source))?;
-    for row in rows {
-        writeln!(
-            writer,
-            "{}\t{}\t{:.6}",
-            row.character, row.raw_count, row.count_per_million
-        )
-        .map_err(|source| io_error(&temporary, source))?;
+    for (key, count, per_million) in rows {
+        writeln!(writer, "{key}\t{count}\t{per_million:.6}")
+            .map_err(|source| io_error(&temporary, source))?;
     }
     writer
         .flush()
@@ -343,7 +369,7 @@ fn write_tsv(path: &Path, rows: &[crate::count::FrequencyRow]) -> Result<(), Pro
     fs::rename(&temporary, path).map_err(|source| io_error(path, source))
 }
 
-fn write_json(path: &Path, metadata: &DatasetMetadata) -> Result<(), ProcessError> {
+pub(crate) fn write_json(path: &Path, metadata: &impl Serialize) -> Result<(), ProcessError> {
     create_parent(path)?;
     let temporary = temporary_path(path);
     let mut contents = serde_json::to_vec_pretty(metadata)?;

@@ -1,105 +1,123 @@
 # hanzi-frequency
 
 `hanzi-frequency` calculates Chinese-character frequencies from an official Chinese Wikipedia (`zhwiki`) dump.
-It downloads the latest completed main-article snapshot, streams it through mainland simplified-Chinese normalization
-and wikitext prose extraction, then writes a TSV with the frequencies to .
+It downloads the latest completed main-article snapshot, streams it through mainland simplified-Chinese normalization, 
+wikitext prose extraction, and tokenization with a CRF, then writes character and word frequencies into 
+`data/hanzi-frequency.tsv` and `data/word-frequency.tsv`.
 
-You are free to use `data/hanzi-frequency.tsv` file for your own projects. 
 Note that the corpus is very formal in nature.
 Wikipedia articles are objective descriptions of things, thus many conversationally common characters like 我 are ranked lowly (its the 483rd most common)
 while 年, 月, and 日 are in the top 10 to describe dates
 
+Generate character and word frequencies from the same Chinese Wikipedia
+(`zhwiki`) snapshot. Wikipedia reflects formal written language. For example,
+dates make 年, 月 and 日 particularly common.
+
 ## Quick start
 
-Install a current stable Rust toolchain, provide a real contact for WikiMedia, and run:
+Install stable Rust and put a JDK 11 or newer on `PATH`. The first segmentation
+run launches a Java source file, so a runtime without a compiler is insufficient.
+Supply a real [Wikimedia contact][user-agent] for online downloads.
 
 ```sh
 export WIKIMEDIA_CONTACT='you@example.com'
 ./regenerate.sh
 ```
 
-This dumps WikiMedia's `zhwiki-YYYYMMDD-pages-articles.xml.bz2` file (roughly 3GB) into in `.cache/hanzi-frequency/`, and writes their frequencies into `data/hanzi-frequency.tsv`
-- `data/hanzi-frequency.metadata.json`
-
-The commands can also be run separately:
-
-```sh
-cargo run --release -- download \
-  --contact "$WIKIMEDIA_CONTACT" \
-  --cache-dir .cache/hanzi-frequency
-
-cargo run --release -- process \
-  --input .cache/hanzi-frequency/zhwiki-YYYYMMDD-pages-articles.xml.bz2 \
-  --output data/hanzi-frequency.tsv
-```
-
-Pin a snapshot with `--date YYYYMMDD`. `run` combines resolution, download, and
-processing:
+The script runs both counts against the latest completed article dump.
+Use `./regenerate.sh --date YYYYMMDD` to choose a snapshot. To reuse a local
+dump without contacting Wikimedia, pass its path instead.
 
 ```sh
-cargo run --release -- run \
-  --contact "$WIKIMEDIA_CONTACT" \
-  --date YYYYMMDD \
-  --output data/hanzi-frequency.tsv
+./regenerate.sh --input .cache/hanzi-frequency/zhwiki-20260901-pages-articles.xml.bz2
 ```
 
-## Text and counting model
+The dump takes roughly 3 GB. The tool downloads the two pinned [Stanford
+CoreNLP][corenlp] 4.6.0 JARs from Maven Central when needed, checks their SHA-256
+digests and stores them under `.cache/hanzi-frequency/corenlp/` (about 1 GB).
+One Java process shares the CTB model between workers with a 6 GiB heap limit.
+Allow space for both the old and new corpus during a rebuild.
 
-Each eligible page is processed independently:
+## Run a single stage
 
-1. `zhconv` applies page-local MediaWiki conversion syntax and converts the
-   source to `zh-CN`. Only the Apache-2.0 OpenCC dictionary feature is compiled;
-   GPL-licensed MediaWiki conversion tables are disabled.
-2. `wikrs` renders parsed wikitext as visible plain prose. Link labels and
-   headings remain visible; templates, references, and source markup are not
-   counted. Templates and Lua modules are not expanded.
-3. Every Unicode scalar with `Script=Han` is counted, including radicals,
-   compatibility ideographs, Han numerals, and supplementary-plane ideographs.
+```sh
+cargo build --release --locked
+tool=target/release/hanzi-frequency
+dump=$("$tool" download --date 20260901)
 
-U+3005, U+303B, and U+16FE3 are treated as another occurrence of the immediately
-preceding Han character. An iteration mark after a non-Han character (or at the
-start of text) is dropped, and iteration marks never receive their own rows.
-The per-million denominator is all emitted Han occurrences after this
-expansion. Unicode property data comes from the pinned `unicode-script` crate;
-its Unicode version is written into the metadata.
-
-Parser warnings, unsupported markup, and parser errors are counted in metadata.
-This remains an approximation of visible article prose: it deliberately does
-not reproduce full MediaWiki rendering, template expansion, or Lua execution.
-See the [MediaWiki Language Converter][converter], [OpenCC configurations][opencc],
-and Unicode's [Script property data][unicode-scripts].
-
-The TSV has exactly these columns:
-
-```text
-character	raw_count	count_per_million
+"$tool" process --input "$dump" --output data/hanzi-frequency.tsv
+"$tool" segment --input "$dump"
+"$tool" count-words --input .cache/hanzi-frequency/segmented.jsonl.zst \
+  --output data/word-frequency.tsv
 ```
 
-Characters are written directly as UTF-8, per-million values have six decimal
-places, and rows sort by descending raw count then ascending by character.
+`process` only counts characters. `segment` prints the saved corpus path.
+`count-words` needs just the compressed corpus and its adjacent
+`segmented.metadata.json`. It can run without the dump, Java or a network.
+The default paths above also work with `"$tool" count-words` without arguments.
+
+## Corpus and cache
+
+The input includes articles in the main namespace and skips redirects.
+`zhconv` applies page-local [MediaWiki conversion rules][converter] and converts
+text to mainland simplified Chinese (`zh-CN`) using [OpenCC][opencc] dictionaries.
+`wikrs` renders visible prose, including headings and link labels. Templates,
+references and source markup are excluded. The parser approximates MediaWiki
+rendering and records diagnostics in the character metadata.
+
+The character counter reads this prose directly. The [Stanford Chinese CRF][segmenter]
+segments words according to the Chinese Penn Treebank standard. Each nonempty
+rendered line or table cell goes to CoreNLP separately so headings, list items
+and final fragments cannot run into the next passage. There are no article or
+paragraph markers in the output.
+
+Decompress with `zstd -dc .cache/hanzi-frequency/segmented.jsonl.zst`.
+Each UTF-8 JSON line is an ordered array of tokens. This example includes a
+heading, two sentences from one passage and a sentence with mixed scripts.
+
+```jsonl
+["地理"]
+["北京","位于","中国","北部","。"]
+["它","是","中国","的","首都","。"]
+["他","用","AI","设计","了","3","件","T恤","。"]
+```
+
+A cache hit requires a matching dump, preprocessing rules, model, segmentation
+settings, file format and corpus checksum. A hit skips Java entirely. A failed
+segmentation leaves the previous complete corpus in place. Changes to counting
+or TSV formatting alone can reuse the corpus.
+
+## Frequency rules
+
+Both tables use UTF-8 and the columns `character` or `word`, `raw_count` and
+`count_per_million`. Rows sort by decreasing raw count, then ascending Unicode
+code point order. Per-million values have six decimal places.
+
+**Characters.** Count Unicode scalars with [Script=Han][unicode-scripts],
+including radicals, Han numerals and supplementary ideographs. U+3005,
+U+303B and U+16FE3 repeat the immediately preceding Han character if present.
+The denominator includes all Han occurrences after this expansion.
+
+**Words.** Keep each complete token that contains at least one Han character.
+An iteration mark alone does not qualify. Count the token exactly as emitted,
+without expanding iteration marks. In the last example, `T恤` counts as one
+word. `AI`, `3` and `。` stay in the corpus. Six occurrences contribute to the
+denominator. Divide each word's count by the total eligible occurrences
+across the entire corpus and multiply by one million.
 
 ## Licensing and provenance
 
-The Rust source is available under `MIT OR Apache-2.0`; see `LICENSE-MIT` and
-`LICENSE-APACHE`. The generated TSV and its metadata are offered under
-`CC0-1.0`, strictly to the extent the dataset producer holds applicable rights;
-see `DATA_LICENSE.md` and `NOTICE.md`.
+See [the dataset notice](NOTICE.md), [the character dataset dedication](DATA_LICENSE.md)
+and the repository's [MIT](LICENSE-MIT) and [Apache](LICENSE-APACHE) licenses.
+The local cache contains Wikipedia prose and third-party dependencies. Consult the
+[dump legal notice][dump-legal], [Wikimedia terms][terms] and [Stanford licensing
+information][segmenter] before redistributing those materials.
 
-The output contains computed factual statistics, not redistributed Wikipedia
-prose, and the CC0 dedication does not relicense any Wikimedia content.
-Wikimedia says text is generally available under CC BY-SA 4.0 and GFDL, subject
-to exceptions and page-specific attribution/history. Its Terms also address
-free reuse of facts and waiver of applicable sui-generis database rights. See
-the [dump legal notice][dump-legal], [Wikimedia Terms of Use section 7][terms],
-[Chinese Wikipedia][zhwiki], and the immutable dump URL recorded in each
-metadata file. This project is not legal advice.
-
-[api]: https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines/en
+[corenlp]: https://stanfordnlp.github.io/CoreNLP/
+[segmenter]: https://stanfordnlp.github.io/CoreNLP/tools_segmenter.html
 [converter]: https://www.mediawiki.org/wiki/Language_Converter
 [dump-legal]: https://dumps.wikimedia.org/legal.html
-[dumps]: https://meta.wikimedia.org/wiki/Data_dumps
 [opencc]: https://github.com/BYVoid/OpenCC#configurations-%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6
 [terms]: https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use/en#7._Licensing_of_Content
 [unicode-scripts]: https://www.unicode.org/Public/UCD/latest/ucd/Scripts.txt
 [user-agent]: https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en
-[zhwiki]: https://zh.wikipedia.org/
