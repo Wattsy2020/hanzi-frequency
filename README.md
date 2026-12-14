@@ -3,15 +3,26 @@
 `hanzi-frequency` calculates Chinese-character frequencies from an official Chinese Wikipedia (`zhwiki`) dump.
 It downloads the latest completed main-article snapshot, streams it through mainland simplified-Chinese normalization, 
 wikitext prose extraction, and tokenization with a CRF, then writes character and word frequencies into 
-`data/hanzi-frequency.tsv` and `data/word-frequency.tsv`.
+[`data/hanzi-frequency.tsv`](data/hanzi-frequency.tsv) and [`data/word-frequency.tsv`](data/word-frequency.tsv).
 
 Note that the corpus is very formal in nature.
 Wikipedia articles are objective descriptions of things, thus many conversationally common characters like 我 are ranked lowly (its the 483rd most common)
 while 年, 月, and 日 are in the top 10 to describe dates
 
-Generate character and word frequencies from the same Chinese Wikipedia
-(`zhwiki`) snapshot. Wikipedia reflects formal written language. For example,
-dates make 年, 月 and 日 particularly common.
+Here are the top 10 characters
+
+| character | raw_count | count_per_million |
+|---|---|---|
+| 的 | 21555661 | 25702.761160 |
+| 年 | 12540006 | 14952.581559 |
+| 为 | 6875000 | 8197.683336 |
+| 在 | 6865001 | 8185.760625 |
+| 一 | 6755710 | 8055.443097 |
+| 国 | 6640804 | 7918.430296 |
+| 中 | 6569891 | 7833.874323 |
+| 人 | 6218475 | 7414.849292 |
+| 月 | 5818426 | 6937.834743 |
+| 日 | 5665274 | 6755.217784 |
 
 ## Quick start
 
