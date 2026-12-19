@@ -67,6 +67,50 @@ dump=$("$tool" download --date 20260901)
 `segmented.metadata.json`. It can run without the dump, Java or a network.
 The default paths above also work with `"$tool" count-words` without arguments.
 
+## Local example sentences
+
+After generating both tables and the tokenised corpus, run
+
+```sh
+cargo run --release --locked -- examples
+```
+
+This writes `.cache/hanzi-frequency/examples.tsv` with a header and two columns,
+`character` and `example sentence`. Rows follow character frequency order, with
+up to five distinct sentences per character, best first. The command prints the
+path to stdout and reports coverage and fallback counts on stderr. It does not
+run as part of `./regenerate.sh`.
+
+Use `--data-dir` to locate the frequency TSVs and their metadata, and
+`--cache-dir` for the corpus, CoreNLP models and output. The tables must match
+the cached snapshot. The command reuses existing tokens but needs the JDK for
+part-of-speech tagging. It streams the corpus and uses temporary disk space
+for progressively smaller sets of candidate sentences.
+
+- Consider the first 10,000 character rows. Search the word table in frequency
+  order for a whole token containing the character. Require the token's exact
+  spelling in the sentence, even when the table combines spelling variants.
+- Require sentence-ending punctuation, at least five words written entirely in
+  Hanzi and at most 20 words in total. Numbers and mixed words count towards
+  the maximum. Punctuation counts towards neither limit. Skip common rendering
+  errors such as empty titles, unmatched Chinese quotation marks, dangling
+  punctuation and leftover pipes from tables or file captions.
+- For each candidate word, use the Chinese part-of-speech tagger on a
+  reproducible sample of up to 15 eligible records. A majority of proper noun
+  tags (`NR`) makes it a name. Check each shortlisted use in context too.
+  Prefer the first ordinary word with suitable uses. Only fall back to the
+  highest ranked suitable name if no ordinary word works. Never mix words to
+  fill the five places.
+- Exempt the chosen word. Prefer sentences where every other Hanzi occurs at
+  least as often as the target. Within each group minimise the median Hanzi
+  rank, breaking ties by the rarest Hanzi's rank, word count and corpus order.
+  Use the full character table for scoring, including ranks beyond 10,000.
+
+These examples contain Wikipedia prose. Keep them in the ignored local cache
+for review. The cache lacks article identifiers and original spacing, and the
+CC0 dedication for aggregate counts does not cover the sentences. See
+[the dataset notice](NOTICE.md) before considering publication.
+
 ## Corpus and cache
 
 The input includes articles in the main namespace and skips redirects.

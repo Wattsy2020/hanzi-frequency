@@ -55,6 +55,13 @@ enum Command {
         #[arg(long)]
         metadata: Option<PathBuf>,
     },
+    /// Select local example sentences using the two frequency tables and cached tokens.
+    Examples {
+        #[arg(long, default_value = ".cache/hanzi-frequency")]
+        cache_dir: PathBuf,
+        #[arg(long, default_value = "data")]
+        data_dir: PathBuf,
+    },
     /// Generate character and word frequencies from one Wikipedia snapshot.
     Run {
         /// Use a local dump instead of contacting Wikimedia.
@@ -109,6 +116,35 @@ fn main() -> Result<()> {
             metadata,
         } => {
             words(&Corpus::open(&input)?, &output, metadata)?;
+        }
+        Command::Examples {
+            cache_dir,
+            data_dir,
+        } => {
+            let stats = hanzi_frequency::examples::generate(&cache_dir, &data_dir)?;
+            let total: usize = stats.counts.iter().sum();
+            let rows: usize = stats
+                .counts
+                .iter()
+                .enumerate()
+                .map(|(n, count)| n * count)
+                .sum();
+            eprintln!(
+                "Wrote {rows} examples covering {}/{total} characters",
+                total - stats.counts[0]
+            );
+            eprintln!(
+                "Characters with 0 to 5 examples respectively: {:?}",
+                stats.counts
+            );
+            eprintln!(
+                "No listed word: {}. No suitable sentence: {}. Proper noun fallback: {} characters. Rarer context: {} sentences.",
+                stats.missing_words,
+                stats.counts[0] - stats.missing_words,
+                stats.names,
+                stats.rarer
+            );
+            println!("{}", cache_dir.join("examples.tsv").display());
         }
         Command::Run {
             input,

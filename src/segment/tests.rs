@@ -13,7 +13,7 @@ fn dump(dir: &Path) -> SourceMetadata {
     source_metadata(&path, None).unwrap()
 }
 
-fn corpus(dir: &Path, responses: &str) -> Corpus {
+pub(crate) fn corpus(dir: &Path, responses: &str) -> Corpus {
     PendingCorpus::capture(dir, responses.as_bytes())
         .unwrap()
         .publish(dump(dir))

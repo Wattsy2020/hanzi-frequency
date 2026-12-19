@@ -8,7 +8,7 @@ use std::thread;
 use anyhow::{Context, Result, ensure};
 use tempfile::tempdir;
 
-use super::{corpus::PendingCorpus, dependencies};
+use super::{classpath, corpus::PendingCorpus};
 use crate::process::ProcessError;
 
 const WORKER: &str = include_str!("Segment.java");
@@ -41,7 +41,7 @@ pub(super) fn run<T>(
     cache: &Path,
     feed: impl FnOnce(&mut Pipe) -> Result<T>,
 ) -> Result<(PendingCorpus<'_>, T)> {
-    let classpath = dependencies::classpath(cache)?;
+    let classpath = classpath(cache)?;
     let dir = tempdir()?;
     let source = dir.path().join("Segment.java");
     fs::write(&source, WORKER)?;

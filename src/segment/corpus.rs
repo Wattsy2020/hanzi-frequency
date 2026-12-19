@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io::{BufRead, BufWriter, Write};
+use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
@@ -58,6 +58,27 @@ impl Corpus {
         &self.metadata
     }
 
+    /// Stream validated token arrays in their original order, checking the totals at EOF.
+    pub(crate) fn visit(
+        &self,
+        mut visit: impl FnMut(u64, Vec<String>) -> Result<()>,
+    ) -> Result<()> {
+        let decoder = zstd::Decoder::new(File::open(&self.path)?)?;
+        let mut totals = Totals::default();
+        for line in BufReader::new(decoder).lines() {
+            totals.sentences += 1;
+            let Sentence(tokens) = serde_json::from_str(&line?)
+                .with_context(|| format!("invalid sentence at line {}", totals.sentences))?;
+            totals.tokens += tokens.len() as u64;
+            visit(totals.sentences, tokens)?;
+        }
+        ensure!(
+            totals.sentences == self.metadata.sentences && totals.tokens == self.metadata.tokens,
+            "corpus totals disagree with its metadata"
+        );
+        Ok(())
+    }
+
     pub fn open(path: &Path) -> Result<Self> {
         let metadata: CorpusMetadata = serde_json::from_reader(
             File::open(manifest(path))
@@ -104,7 +125,7 @@ pub(super) fn cached(cache: &Path, source: &SourceMetadata) -> Option<Corpus> {
 /// Both the subprocess protocol and the JSON Lines file use this same record.
 #[derive(Deserialize, Serialize)]
 #[serde(try_from = "Vec<String>")]
-pub(crate) struct Sentence(Vec<String>);
+struct Sentence(Vec<String>);
 
 impl TryFrom<Vec<String>> for Sentence {
     type Error = &'static str;
@@ -114,12 +135,6 @@ impl TryFrom<Vec<String>> for Sentence {
             return Err("a sentence must contain one or more non-empty tokens");
         }
         Ok(Self(tokens))
-    }
-}
-
-impl Sentence {
-    pub(crate) fn into_tokens(self) -> Vec<String> {
-        self.0
     }
 }
 

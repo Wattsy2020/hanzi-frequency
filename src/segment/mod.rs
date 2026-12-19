@@ -11,9 +11,9 @@ use crate::count::HanCounter;
 use crate::process::{
     self, DatasetMetadata, ProcessError, ProcessRequest, ProcessingStats, SourceMetadata,
 };
-pub(crate) use corpus::Sentence;
 use corpus::cached;
 pub use corpus::{Corpus, CorpusMetadata, Segmentation};
+pub(crate) use dependencies::classpath;
 
 /// Segment a local dump independently of character counting.
 pub fn segment_dump(input: &Path, cache: &Path) -> Result<Corpus> {
@@ -61,3 +61,6 @@ fn build(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) use tests::corpus as test_corpus;

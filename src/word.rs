@@ -2,60 +2,42 @@
 mod rules;
 mod variants;
 
-use std::fs::File;
-use std::io::{BufRead, BufReader};
+pub(crate) use rules::skip_record;
 use std::path::Path;
 
-use anyhow::{Context, Result, ensure};
-use serde::Serialize;
+use anyhow::Result;
+use serde::{Deserialize, Serialize};
 
 use crate::count::{Frequencies, unicode_version};
 use crate::download::sha1_file;
 use crate::process::{self, LicensingMetadata, OutputMetadata, ToolMetadata};
-use crate::segment::{Corpus, CorpusMetadata, Sentence};
+use crate::segment::{Corpus, CorpusMetadata};
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 pub struct WordMetadata {
     pub schema_version: u32,
     pub generated_at: String,
     pub tool: ToolMetadata,
     pub unicode_version: String,
     pub corpus: CorpusMetadata,
-    pub counting: &'static str,
+    pub counting: String,
     pub eligible_tokens: u64,
     pub omitted_singletons: u64,
     pub output: OutputMetadata,
     pub licensing: LicensingMetadata,
 }
 
-fn read_words(reader: impl BufRead, metadata: &CorpusMetadata) -> Result<Frequencies<String>> {
-    let mut words = Frequencies::default();
-    let mut sentences = 0;
-    let mut tokens = 0;
-    for line in reader.lines() {
-        sentences += 1;
-        let sentence: Sentence = serde_json::from_str(&line?)
-            .with_context(|| format!("invalid sentence at line {sentences}"))?;
-        let sentence = sentence.into_tokens();
-        tokens += sentence.len() as u64;
-        if rules::skip_record(&sentence) {
-            continue;
-        }
-        for token in sentence.into_iter().filter(|word| rules::eligible(word)) {
-            words.increment(token)?;
-        }
-    }
-    ensure!(
-        sentences == metadata.sentences && tokens == metadata.tokens,
-        "corpus totals disagree with its metadata"
-    );
-    variants::merge(&mut words);
-    Ok(words)
-}
-
 pub fn count_words(corpus: &Corpus, output: &Path, metadata_path: &Path) -> Result<WordMetadata> {
-    let decoder = zstd::Decoder::new(File::open(corpus.path())?)?;
-    let words = read_words(BufReader::new(decoder), corpus.metadata())?;
+    let mut words = Frequencies::default();
+    corpus.visit(|_, sentence| {
+        if !skip_record(&sentence) {
+            for token in sentence.into_iter().filter(|word| rules::eligible(word)) {
+                words.increment(token)?;
+            }
+        }
+        Ok(())
+    })?;
+    variants::merge(&mut words);
     let rows = words.ranked(2);
     let nrows = rows.len() as u64;
     process::write_tsv(output, "word", rows)?;
@@ -73,7 +55,7 @@ pub fn count_words(corpus: &Corpus, output: &Path, metadata_path: &Path) -> Resu
             "Count whole Han tokens without iteration marks, CJK or Kangxi radicals, or runs of eight consecutive ascending code points. ",
             "Merge observed whole-word spellings using OpenCC phrase tables from zhconv 0.4.1 and src/word/exceptions.tsv. ",
             "Omit singletons from the TSV but include them in the per-million denominator."
-        ),
+        ).into(),
         eligible_tokens: words.total(),
         omitted_singletons: words.distinct() as u64 - nrows,
         output: OutputMetadata {

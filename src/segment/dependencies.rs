@@ -27,7 +27,7 @@ const CHINESE: Jar = Jar {
     sha256: "dd27a7facb137cfe155a37dd566f3db8d0430e62bc6897cf5a38c0a418f79810",
 };
 
-pub(super) fn classpath(cache: &Path) -> Result<OsString> {
+pub(crate) fn classpath(cache: &Path) -> Result<OsString> {
     let dir = cache.join("corenlp");
     fs::create_dir_all(&dir)?;
     Ok(env::join_paths([CODE.fetch(&dir)?, CHINESE.fetch(&dir)?])?)

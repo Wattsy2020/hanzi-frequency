@@ -1,7 +1,7 @@
 use crate::count::HanCharacter;
 
 /// The corpus contains sentences and fragments, without a separate heading tag.
-pub(super) fn skip_record(tokens: &[String]) -> bool {
+pub(crate) fn skip_record(tokens: &[String]) -> bool {
     match tokens {
         [first, rest @ ..] if first == "|" => rest.iter().any(|token| token.contains("||")),
         [first, second] => matches!(
